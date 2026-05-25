@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B-Roll Finder</title>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --card: #1a1a1a;
+      --card-soft: #222;
+      --text: #f5f5f5;
+      --muted: #a7a7a7;
+      --muted-2: #767676;
+      --accent: #5B7FFF;
+      --accent-hover: #4766d8;
+      --error: #ff6b6b;
+      --border: rgba(255, 255, 255, 0.08);
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(91, 127, 255, 0.16), transparent 34rem),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 56px 0;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      letter-spacing: -0.08em;
+      line-height: 0.95;
+    }
+
+    .tagline {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    .input-card {
+      background: rgba(26, 26, 26, 0.86);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 260px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: #121212;
+      color: var(--text);
+      padding: 18px;
+      font: inherit;
+      line-height: 1.6;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: rgba(91, 127, 255, 0.7);
+      box-shadow: 0 0 0 4px rgba(91, 127, 255, 0.12);
+    }
+
+    textarea::placeholder {
+      color: var(--muted-2);
+    }
+
+    button {
+      width: 100%;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 18px;
+      padding: 16px 20px;
+      background: var(--accent);
+      color: white;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 160ms ease, background 160ms ease, opacity 160ms ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.72;
+    }
+
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(255,255,255,0.35);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    button.loading .spinner {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error {
+      display: none;
+      margin-top: 18px;
+      padding: 14px 16px;
+      border: 1px solid rgba(255, 107, 107, 0.35);
+      background: rgba(255, 107, 107, 0.09);
+      color: #ffd1d1;
+      border-radius: 16px;
+    }
+
+    .results {
+      display: none;
+      margin-top: 28px;
+      animation: fadeIn 360ms ease both;
+    }
+
+    .results.visible {
+      display: grid;
+      gap: 18px;
+    }
+
+    .segment-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+      animation: fadeInUp 320ms ease both;
+    }
+
+    .segment-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .theme {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      border-radius: 999px;
+      padding: 7px 11px;
+      background: rgba(91, 127, 255, 0.14);
+      color: #cbd6ff;
+      border: 1px solid rgba(91, 127, 255, 0.28);
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    .excerpt {
+      color: var(--muted);
+      margin: 0 0 16px;
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .keywords {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .keyword {
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: var(--card-soft);
+      color: #dadada;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+    }
+
+    .videos {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .video {
+      position: relative;
+      display: block;
+      min-height: 118px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #111;
+      text-decoration: none;
+      color: white;
+      transition: transform 160ms ease, border-color 160ms ease;
+    }
+
+    .video:hover {
+      transform: translateY(-2px);
+      border-color: rgba(91, 127, 255, 0.5);
+    }
+
+    .video img {
+      width: 100%;
+      height: 118px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .duration {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      padding: 5px 7px;
+      background: rgba(0,0,0,0.78);
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .title {
+      padding: 9px 10px 11px;
+      font-size: 0.82rem;
+      line-height: 1.3;
+      color: #eaeaea;
+      min-height: 44px;
+    }
+
+    .skeleton-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .skeleton {
+      height: 162px;
+      border-radius: 18px;
+      background: linear-gradient(90deg, #202020 25%, #2b2b2b 37%, #202020 63%);
+      background-size: 400% 100%;
+      animation: shimmer 1.3s infinite;
+    }
+
+    .empty-note {
+      color: var(--muted);
+      margin: 0;
+      padding: 12px 0 2px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: 0 0; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      .videos,
+      .skeleton-row {
+        grid-template-columns: repeat(5, 180px);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .container {
+        width: min(100% - 22px, 1120px);
+        padding: 34px 0;
+      }
+
+      .input-card,
+      .segment-card {
+        border-radius: 22px;
+        padding: 16px;
+      }
+
+      textarea {
+        min-height: 220px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>B-Roll Finder</h1>
+      <p class="tagline">Paste your script. Find your footage.</p>
+    </header>
+
+    <section class="input-card">
+      <textarea id="scriptInput" placeholder="Paste your video script here. The AI will break it into scenes, generate b-roll search keywords, and pull matching footage from Pexels."></textarea>
+      <button id="findButton">
+        <span class="spinner"></span>
+        <span id="buttonText">Find B-Roll</span>
+      </button>
+      <div id="errorBox" class="error"></div>
+    </section>
+
+    <section id="results" class="results"></section>
+  </main>
+
+  <script>
+    const scriptInput = document.getElementById("scriptInput");
+    const findButton = document.getElementById("findButton");
+    const buttonText = document.getElementById("buttonText");
+    const errorBox = document.getElementById("errorBox");
+    const results = document.getElementById("results");
+
+    findButton.addEventListener("click", findBRoll);
+
+    async function findBRoll() {
+      const script = scriptInput.value.trim();
+
+      if (!script) {
+        showError("Paste a script first, then I can find b-roll for it.");
+        return;
+      }
+
+      setLoading(true);
+      hideError();
+      results.innerHTML = "";
+      results.classList.remove("visible");
+
+      try {
+        const analyzeRes = await fetch("/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ script })
+        });
+
+        const analyzeData = await analyzeRes.json();
+
+        if (!analyzeRes.ok) {
+          throw new Error(analyzeData.error || "The script analysis failed.");
+        }
+
+        const segments = analyzeData.segments || [];
+
+        if (!segments.length) {
+          throw new Error("No segments came back. Try a longer or more specific script.");
+        }
+
+        results.classList.add("visible");
+
+        segments.forEach((segment, index) => {
+          renderSegmentSkeleton(segment, index);
+          fetchVideosForSegment(segment, index);
+        });
+      } catch (err) {
+        showError(err.message || "Something went wrong. Check your API keys and try again.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function fetchVideosForSegment(segment, index) {
+      const keyword = segment.keywords?.[0];
+
+      if (!keyword) {
+        renderSegmentVideos(segment, index, []);
+        return;
+      }
+
+      try {
+        const searchRes = await fetch("/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keyword })
+        });
+
+        const searchData = await searchRes.json();
+
+        if (!searchRes.ok) {
+          throw new Error(searchData.error || "Video search failed.");
+        }
+
+        renderSegmentVideos(segment, index, searchData.videos || []);
+      } catch (err) {
+        renderSegmentError(segment, index, err.message);
+      }
+    }
+
+    function renderSegmentSkeleton(segment, index) {
+      const card = document.createElement("article");
+      card.className = "segment-card";
+      card.id = `segment-${index}`;
+
+      card.innerHTML = `
+        <div class="segment-top">
+          <span class="theme">${escapeHtml(segment.theme || "Scene Idea")}</span>
+        </div>
+        <p class="excerpt">“${escapeHtml(segment.text || "")}”</p>
+        <div class="keywords">
+          ${(segment.keywords || []).map(k => `<span class="keyword">${escapeHtml(k)}</span>`).join("")}
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+      `;
+
+      results.appendChild(card);
+    }
+
+    function renderSegmentVideos(segment, index, videos) {
+      const card = document.getElementById(`segment-${index}`);
+      if (!card) return;
+
+      const videoHtml = videos.length
+        ? `<div class="videos">
+            ${videos.map(video => `
+              <a class="video" href="${escapeHtml(video.url)}" target="_blank" rel="noopener noreferrer" title="Open on Pexels">
+                <img src="${escapeHtml(video.thumbnail)}" alt="${escapeHtml(video.title)}" loading="lazy" />
+                <span class="duration">${formatDuration(video.duration)}</span>
+                <div class="title">${escapeHtml(video.title)}</div>
+              </a>
+            `).join("")}
+          </div>`
+        : `<p class="empty-note">No videos found for this keyword. Try editing the script or searching manually on Pexels.</p>`;
+
+      card.innerHTML = `
+        <div class="segment-top">
+          <span class="theme">${escapeHtml(segment.theme || "Scene Idea")}</span>
+        </div>
+        <p class="excerpt">“${escapeHtml(segment.text || "")}”</p>
+        <div class="keywords">
+          ${(segment.keywords || []).map(k => `<span class="keyword">${escapeHtml(k)}</span>`).join("")}
+        </div>
+        ${videoHtml}
+      `;
+    }
+
+    function renderSegmentError(segment, index, message) {
+      const card = document.getElementById(`segment-${index}`);
+      if (!card) return;
+
+      card.innerHTML = `
+        <div class="segment-top">
+          <span class="theme">${escapeHtml(segment.theme || "Scene Idea")}</span>
+        </div>
+        <p class="excerpt">“${escapeHtml(segment.text || "")}”</p>
+        <div class="keywords">
+          ${(segment.keywords || []).map(k => `<span class="keyword">${escapeHtml(k)}</span>`).join("")}
+        </div>
+        <p class="empty-note">Could not fetch footage for this segment: ${escapeHtml(message)}</p>
+      `;
+    }
+
+    function setLoading(isLoading) {
+      findButton.disabled = isLoading;
+      findButton.classList.toggle("loading", isLoading);
+      buttonText.textContent = isLoading ? "Finding footage..." : "Find B-Roll";
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.style.display = "block";
+    }
+
+    function hideError() {
+      errorBox.textContent = "";
+      errorBox.style.display = "none";
+    }
+
+    function formatDuration(seconds) {
+      const total = Number(seconds) || 0;
+      const mins = Math.floor(total / 60);
+      const secs = Math.floor(total % 60).toString().padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+  </script>
+</body>
+</html>
